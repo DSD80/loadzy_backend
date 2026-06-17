@@ -72,7 +72,19 @@ router.patch("/:id/assign", auth(["admin", "operator"]), async (req, res, next) 
 
 router.patch("/:id/status", auth(["admin", "driver", "operator"]), async (req, res, next) => {
   try {
-    const trip = await Trip.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+    const updateData = { $set: { status: req.body.status } };
+    
+    if (req.body.status === "pending") {
+      updateData.$unset = { driver: 1, vehicle: 1 };
+    }
+
+    const trip = await Trip.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    
+    // If pending, we should also free up the vehicle if it was assigned
+    if (req.body.status === "pending" && trip.vehicle) {
+      await Vehicle.findByIdAndUpdate(trip.vehicle, { availability: "available", $unset: { driver: 1 } });
+    }
+
     res.json({ trip });
   } catch (err) {
     next(err);
