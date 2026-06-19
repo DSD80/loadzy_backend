@@ -46,6 +46,20 @@ router.get("/", auth(["admin", "operator", "driver"]), async (req, res, next) =>
   }
 });
 
+router.get("/:id", auth(["admin", "operator", "driver"]), async (req, res, next) => {
+  try {
+    const trip = await Trip.findById(req.params.id)
+      .populate("operator", "username profile.organizationName profile.fullName")
+      .populate("driver", "username profile.name phone currentLocation")
+      .populate("vehicle");
+      
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    res.json({ trip });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.patch("/:id/assign", auth(["admin", "operator"]), async (req, res, next) => {
   try {
     const driver = await Driver.findById(req.body.driverId);
